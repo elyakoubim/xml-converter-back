@@ -1,144 +1,128 @@
-# MERN Backend Quickstart
+# Belgian Monitor Scraper - "Fin" Section
 
-This is a boilerplate **MERN backend** (MongoDB, Express, Node.js) project. It includes a modular user model that separates `auth_user` (authentication data) and `app_user` (business logic-specific data). This design enables flexibility for different apps where core user authentication logic remains consistent, but app-specific user data can vary.
-
-## Table of Contents
-1. [Features](#features)
-2. [Project Structure](#project-structure)
-3. [Installation](#installation)
-4. [Environment Variables](#environment-variables)
-5. [Endpoints](#endpoints)
-6. [User Schema Design](#user-schema-design)
-7. [Scripts](#scripts)
-8. [License](#license)
+A Node.js microservice that scrapes BCE/KBO numbers from the Belgian Monitor's "Fin" (bankruptcy) section and stores them in MongoDB.
 
 ## Features
-- **Modular User Model**: Separation of authentication (`auth_user`) and app-specific user data (`app_user`).
-- **Password Encryption**: Secure password hashing with `bcryptjs`.
-- **JWT Authentication**: Token-based authentication using `jsonwebtoken`.
-- **Validation**: Input validation for email, phone number, and password using `validator`.
-- **Scalable Architecture**: Clean folder structure for controllers, routes, models, and services.
 
-## Project Structure
-```
-|-- controllers/
-|   |-- authController.js
-|   |-- helloWorldController.js
-|
-|-- db/
-|   |-- connect.js
-|
-|-- errors/
-|
-|-- middleware/
-|   |-- authMiddleware.js
-|   |-- error-handler.js
-|   |-- not-found.js
-|
-|-- model/
-|   |-- User.js
-|
-|-- routes/
-|   |-- authRoutes.js
-|   |-- helloWorldRouter.js
-|
-|-- services/
-|   |-- authService.js
-|
-|-- methods.js
-|-- server.js
-|-- package.json
-|-- yarn.lock
-|-- .gitignore
+- **Scrapes** Belgian Monitor's "Fin" section for BCE/KBO numbers
+- **Follows pagination** automatically to get all results
+- **Stores data** in MongoDB with timestamps
+- **REST API** for on-demand scraping
+- **Date range support** for bulk operations
+
+## Quick Start
+
+### 1. Installation
+
+```bash
+npm install
 ```
 
-### Key Folders
-- **controllers/**: Contains business logic for authentication and other API endpoints.
-- **routes/**: API route definitions.
-- **model/**: Mongoose schemas for MongoDB collections.
-- **middleware/**: Custom middleware (e.g., error handling, JWT authentication).
-- **services/**: Helper services such as JWT handling and authentication logic.
-- **db/**: Database connection configuration.
+### 2. Configuration
 
-## Installation
+Create a `.env` file in the root directory:
 
-### Prerequisites
-Make sure you have the following installed:
-- Node.js (v14+)
-- MongoDB
-- Yarn (optional, you can use npm instead)
+```env
+MONGO_URI=mongodb://<user>:<pass>@<host>:<port>/<database>
 
-### Steps
-1. **Clone the repository**:
-   ```bash
-   git clone <repository-url>
-   cd <project-folder>
-   ```
+# Optional: Enable detailed logging
+DEBUG_SCRAPER=1
+```
 
-2. **Install dependencies**:
-   ```bash
-   yarn install
-   # OR
-   npm install
-   ```
+### 3. Start the Service
 
-3. **Set up environment variables**:
-   Create a `.env` file in the root directory and add the following variables:
-   ```env
-   PORT=5000
-   MONGO_URI=<your-mongodb-connection-string>
-   JWT_SECRET=<your-secret-key>
-   JWT_LIFETIME=1d
-   ```
+```bash
+node server.js
+```
 
-4. **Run the server**:
-   ```bash
-   yarn start
-   # OR
-   npm start
-   ```
-   The server will start on `http://localhost:5000`.
+Expected console output:
+```
+⇢ MongoDB connected
+⇢ Bankruptcy scraper API on http://localhost:3000
+```
 
-## Endpoints
+## API Usage
 
-### Authentication Endpoints
-| Method | Route            | Description          |
-|--------|------------------|----------------------|
-| POST   | `/api/v1/auth/register` | Register a new user   |
-| POST   | `/api/v1/auth/login`    | Log in a user         |
+### Endpoints
 
-### Hello World Example
-| Method | Route              | Description          |
-|--------|--------------------|----------------------|
-| GET    | `/api/v1/hello`    | Test route for setup |
+| Endpoint | Description |
+|----------|-------------|
+| `GET /scrape?date=YYYY-MM-DD` | Scrape a single date |
+| `GET /scrape?from=YYYY-MM-DD&to=YYYY-MM-DD` | Scrape a date range |
+| Add `&debug=1` | Enable verbose logging |
 
-## User Schema Design
+### Examples
 
-### Overview
-The `User` model consists of two embedded sub-schemas:
-- **auth_user**: Stores authentication data, including username, email, password, and phone number.
-- **app_user**: A flexible schema that can be customized for different app-specific fields.
+```bash
+# Scrape single date
+curl "http://localhost:3000/scrape?date=2025-07-01"
 
-### auth_user Schema
-| Field          | Type     | Validation                   |
-|----------------|----------|------------------------------|
-| `username`     | String   | Required, min 3, max 20      |
-| `email`        | String   | Required, unique, valid email|
-| `phone_number` | String   | Optional, valid format       |
-| `password`     | String   | Required, min 6 characters   |
+# Scrape date range with debug
+curl "http://localhost:3000/scrape?from=2025-07-01&to=2025-07-03&debug=1"
+```
 
-### Password Hashing
-Passwords are hashed using `bcryptjs` before saving to the database.
+### Response Format
 
-### JWT Generation
-A JWT token is created for the user upon login or registration using the `jsonwebtoken` library.
+```json
+{
+  "from": "2025-07-01",
+  "to": "2025-07-01",
+  "countDistinct": 100,
+  "countRaw": 100,
+  "pages": [
+    {
+      "page": 1,
+      "count": 100,
+      "list": ["0741749847", "0422221119", "..."]
+    }
+  ]
+}
+```
 
-## Scripts
-- `yarn start` / `npm start`: Start the development server.
-- `yarn dev` / `npm run dev`: Start the server with **nodemon** for live updates.
+## How It Works
 
+1. **HTTP Request**: Client calls `/scrape` with date parameters
+2. **Web Scraping**: Service downloads pages from `list.pl`, extracts BCE/KBO numbers using regex
+3. **Pagination**: Automatically follows "Next" links until all pages are processed
+4. **Data Processing**: 
+   - Normalizes numbers with zero-padding (10 digits)
+   - Counts distinct vs raw numbers
+5. **Storage**: Saves results to MongoDB collection `BankruptcyBatch`
+6. **Response**: Returns JSON with all scraped data
 
----
+## Data Storage
 
-Feel free to customize the `app_user` schema to meet the specific needs of your application!
+Each scraping operation creates a document in MongoDB with:
+- Date range information
+- Page-by-page results
+- Total counts (distinct and raw)
+- Timestamp and source metadata
 
+## Configuration Options
+
+| Environment Variable | Description | Default |
+|---------------------|-------------|---------|
+| `MONGO_URI` | MongoDB connection string | Required |
+| `DEBUG_SCRAPER` | Enable detailed logging | Optional |
+| `PORT` | HTTP server port | 3000 |
+
+## Development Notes
+
+- Built with ES modules (`"type": "module"` in package.json)
+- No automatic scheduling - scraping is on-demand only
+- Uses regex pattern `\d{3,4}\.\d{3}\.\d{3}` for BCE/KBO extraction
+- Handles pagination automatically
+
+## Requirements
+
+- Node.js (ES modules support)
+- MongoDB instance
+- Network access to Belgian Monitor website
+
+## Error Handling
+
+The service includes error handling for:
+- Network connectivity issues
+- MongoDB connection problems
+- Invalid date parameters
+- Scraping failures
