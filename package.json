@@ -8,17 +8,9 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node server.js"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/abjabja/QuickStart-MERN-back-end.git"
-  },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/abjabja/QuickStart-MERN-back-end/issues"
-  },
-  "homepage": "https://github.com/abjabja/QuickStart-MERN-back-end#readme",
   "dependencies": {
     "axios": "^1.11.0",
     "cloudinary": "^1.41.3",
